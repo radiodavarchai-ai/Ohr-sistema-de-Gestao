@@ -1,2 +1,2 @@
-# Ohr-sistema-de-Gest-o
+# Ohr-sistema-de-Gestão
 Ohr sistema de Gestão
