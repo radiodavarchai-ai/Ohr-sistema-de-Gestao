@@ -300,7 +300,7 @@ const FINC="data:Data:date; tipo:Tipo:[Receita|Despesa]; desc:Descrição; cat:C
 const finK=a=>{const t=(tp,st)=>sum(a.filter(x=>x.tipo===tp&&x.status===st),x=>x.valor);return[["Recebido",brl(t("Receita","Pago"))],["Pago",brl(t("Despesa","Pago"))],["Saldo em caixa",brl(t("Receita","Pago")-t("Despesa","Pago"))],["A receber",brl(t("Receita","Pendente"))],["A pagar",brl(t("Despesa","Pendente"))]]};
 const finAl=x=>x.status==="Pendente"&&x.venc<today()?(x.tipo==="Receita"?"Recebimento":"Pagamento")+" vencido: "+x.desc:null;
 const finT=seed=>T("fin","Financeiro",FINC,seed,{k:finK,al:finAl});
-const addFin=(d,tipo,desc,cat,valor,status,venc)=>d.fin.unshift({data:today(),tipo,desc,cat,valor,venc:venc||today(),status});
+const addFin=(d,tipo,desc,cat,valor,status,venc)=>{const o={data:today(),tipo,desc,cat,valor,venc:venc||today(),status};d.fin.unshift(o);if(typeof finAuto==="function")finAuto(d,o)};
 const dashT=()=>R("dash","Dashboard",m=>modDash(m));
 const relT=(main,vk)=>R("rel","Relatórios",m=>repGen(m,main,vk||"valor"));
 const biT=main=>R("bi","BI",m=>biGen(m,main));
@@ -471,6 +471,7 @@ MOD("financeiro","Financeiro","Financeiro corporativo: consolidado de todas as u
   {k:a=>[["A pagar",brl(sum(a.filter(x=>x.status==="Pendente"),x=>x.valor))],["Pago",brl(sum(a.filter(x=>x.status==="Pago"),x=>x.valor))],["Vencidos",a.filter(x=>x.status==="Pendente"&&x.venc<today()).length]],al:finAl}),
  T("lanc","Lançamentos corporativos",FINC,[["2026-11-05","Despesa","Contabilidade","Outros",1800,"2026-11-10","Pago"],["2026-11-05","Despesa","Salários administrativos","Salários",14500,"2026-11-05","Pago"]],
   {k:finK,al:finAl,note:"Receitas e despesas da holding, que não pertencem a nenhuma unidade. O resto vem do Financeiro de cada unidade."}),
+ T("contas","Contas bancárias",[...C("nome:Conta / caixa; tipo:Tipo:[Corrente|Poupança|Caixa|Pagamento]; agencia:Agência::opt; conta:Número da conta::opt; inicial:Saldo inicial:money:opt"),["saldo","Saldo atual","calc",r=>brl(r.saldo??r.inicial??0)]],[["Caixa da loja","Caixa","","",0]],{lab:r=>r.nome,k:a=>[["Contas",a.length],["Saldo total",brl(sum(a,x=>x.saldo??x.inicial))]],note:"As baixas (lançamento marcado como Pago) entram na primeira conta da lista. O saldo é atualizado sozinho pelo banco."}),
  R("fluxo","Fluxo de Caixa",m=>fluxoRep()),R("dre","DRE",m=>dreRep()),R("cc","Centros de Custos",m=>ccRep()),
  T("concil","Conciliação",[...C("data:Data:date; conta:Conta:[Conta principal|Conta Pix|Caixa]; extrato:Valor no extrato:money; sistema:Valor no sistema:money"),["dif","Diferença","calc",r=>brl(r.extrato-r.sistema)],...C("status:Status:[Pendente|Conciliado]")],
   [["2026-11-28","Conta principal",58230,58230,"Conciliado"],["2026-11-29","Conta Pix",3470,3290,"Pendente"]],
@@ -1337,11 +1338,11 @@ function mod(m,tid){
   const ac=e.target.closest("[data-ac]");if(ac){const a=ac.dataset.ac;
    if(a==="new")openDw();if(a==="print")window.print();
    if(a==="delsel"){if(ac.dataset.ok!=="1"){ac.dataset.ok="1";ac.innerHTML=`${ico("trash")}Confirmar exclusão de ${ST.sel.size}`;return}
-    const all=items(m,t);[...ST.sel].sort((x,y)=>all[y][2]-all[x][2]).forEach(j=>{const x=all[j];if(x){remoteDo(m,t,"del",x[0],null);x[1].splice(x[2],1);audit("Excluiu",m,t,labOf(S,x[0]))}});ST.sel.clear();save();draw()}
+    const all=items(m,t);[...ST.sel].sort((x,y)=>all[y][2]-all[x][2]).forEach(j=>{const x=all[j];if(x){remoteDo(m,t,"del",x[1][x[2]],(r=>()=>x[1].splice(Math.min(x[2],x[1].length),0,r))(x[1][x[2]]));x[1].splice(x[2],1);audit("Excluiu",m,t,labOf(S,x[0]))}});ST.sel.clear();save();draw()}
    return}
   if(e.target.closest("[data-dw]")||e.target===dw){closeDw();return}
   const d=e.target.closest("[data-d]");if(d){if(d.dataset.ok!=="1"){d.dataset.ok="1";d.classList.add("cf");d.title="Clique de novo para confirmar";setTimeout(()=>{if(d.isConnected){d.dataset.ok="";d.classList.remove("cf")}},3000);return}
-   const x=items(m,t)[+d.dataset.d];if(x){remoteDo(m,t,"del",x[0],null);x[1].splice(x[2],1);audit("Excluiu",m,t,labOf(S,x[0]));ST.sel.clear();save();draw()}return}
+   const x=items(m,t)[+d.dataset.d];if(x){remoteDo(m,t,"del",x[1][x[2]],(r=>()=>x[1].splice(Math.min(x[2],x[1].length),0,r))(x[1][x[2]]));x[1].splice(x[2],1);audit("Excluiu",m,t,labOf(S,x[0]));ST.sel.clear();save();draw()}return}
   if(e.target.id==="ckall"){const P=L.slice(ST.page*PS,ST.page*PS+PS);P.forEach(x=>e.target.checked?ST.sel.add(x[3]):ST.sel.delete(x[3]));draw();return}
   const ck=e.target.closest("[data-ck]");if(ck){const j=+ck.dataset.ck;ck.checked?ST.sel.add(j):ST.sel.delete(j);draw()}};
  $("#main").oninput=e=>{const c=e.target.dataset.cf;if(c==null)return;ST.cf[c]=e.target.value;ST.page=0;draw()};
@@ -1577,7 +1578,7 @@ async function sbBoot(){U=[];SES=null;SBX=null;
  SBX={usuario:us,perfil,empresa_id:us.empresa_id};
  U=[{id:us.id,nome:us.nome,login:us.email,perfil,ativo:true,acesso:{},sb:true}];SES=us.id;
  SBRO.forEach(([a,b])=>{const t=tabOf(a,b);if(t){t.ro=true;t.note="Empresas e filiais são cadastradas no banco (Supabase). Aqui é só consulta."}});
- await sbLoad();return true}
+ await sbLoad();await finLoad();return true}
 
 async function sbLoad(){
  const [cl,ve,ag,em,fi]=await Promise.all([
@@ -1612,10 +1613,10 @@ const REMOTE={
    const a=await q(sb.from("agendamentos").insert({empresa_id:SBX.empresa_id,modulo:MODc[o.unidade]||AST(o.unidade),cliente_id:c?c._id:null,titulo:o.assunto,responsavel_nome:o.resp||null,inicio:new Date(o.data+"T"+(o.hora||"00:00")).toISOString(),status:AST(o.status)}).select("id").single());o._id=a.id},
   upd:async o=>{await q(sb.from("agendamentos").update({status:AST(o.status)}).eq("id",o._id))},
   del:async o=>{await q(sb.from("agendamentos").update({deleted_at:new Date().toISOString()}).eq("id",o._id))}}};
-const remoteOf=(m,t)=>sb&&SBX?REMOTE[t.src?t.src.join("."):m.id+"."+t.id]:null;
-async function remoteDo(m,t,acao,row,rollback){const R=remoteOf(m,t);if(!R||!R[acao])return;if(acao!=="ins"&&!row._id)return;
- try{await R[acao](row);save()}catch(e){toast("Não foi salvo no banco: "+sbErr(e));if(rollback)rollback();save();route()}}
-const sbBadge=()=>sb&&SBX?`<span class="sbon" title="Clientes, Veículos e Agenda gravam no banco Supabase">● Banco conectado</span>`:"";
+const remoteOf=(m,t,row)=>{if(!(sb&&SBX))return null;const k=t.src?t.src.join("."):m.id+"."+t.id;return REMOTE[k]||((t.id==="fin"||k==="financeiro.lanc"||(row&&row._kind))?FINR:null)};
+async function remoteDo(m,t,acao,row,rollback){const R=remoteOf(m,t,row);if(!R||!R[acao])return;if(acao!=="ins"&&!row._id)return;
+ try{await R[acao](row,m);save()}catch(e){toast("Não foi salvo no banco: "+sbErr(e));if(rollback)rollback();save();route()}}
+const sbBadge=()=>sb&&SBX?`<span class="sbon" title="Clientes, Veículos, Agenda e Financeiro gravam no banco Supabase">● Banco conectado</span>`:"";
 
 async function sbLogin(f){const em=String(f.login||"").trim();
  const r=await sb.auth.signInWithPassword({email:em,password:f.senha});
@@ -1628,6 +1629,61 @@ function sbUsers(){$("#main").onclick=null;
  Promise.all([q(sb.from("usuarios").select("id,nome,email,status").is("deleted_at",null).order("nome")),q(sb.from("usuarios_roles").select("usuario_id,role:roles(nome),empresa:empresas(razao_social)"))])
   .then(([us,rs])=>{$("#sbul").innerHTML=tbl(["Nome","E-mail","Perfis","Situação"],us.map(u=>[esc(u.nome),esc(u.email),esc(rs.filter(r=>r.usuario_id===u.id).map(r=>(r.role?r.role.nome:"")+(r.empresa?" ("+r.empresa.razao_social+")":"")).join(", ")||"—"),`<span class="pill ${u.status==="ATIVO"?"ok":"bad"}">${esc(u.status)}</span>`]))})
   .catch(e=>{$("#sbul").innerHTML=`<p class="msg e">${esc(sbErr(e))}</p>`})}
+
+
+// =====================================================================
+// FINANCEIRO NO BANCO (contas a receber/pagar, baixas, contas bancárias)
+// Cada lançamento das telas = 1 título no banco. "Pago" = baixa na conta
+// padrão; voltar para "Pendente" = estorno da baixa.
+// =====================================================================
+const MODID={RENT:"rent",LOG:"log",AUTO_CENTER:"auto",FUNILARIA:"funilaria",RESGATE:"resgate",SEMINOVOS:"seminovos",PARTS:"parts",BIKE:"bike",CARE:"care"};
+const MODCODE=Object.fromEntries(Object.entries(MODID).map(([a,b])=>[b,a]));
+const TIPOC={"Corrente":"CORRENTE","Poupança":"POUPANCA","Caixa":"CAIXA","Pagamento":"PAGAMENTO"},TIPOCr=Object.fromEntries(Object.entries(TIPOC).map(([a,b])=>[b,a]));
+let FINX={contas:[],planos:[],forma:null};
+const contaPadrao=()=>FINX.contas.find(c=>c.empresa_id===SBX.empresa_id&&c.ativo)||FINX.contas.find(c=>c.ativo);
+const tabTit=o=>o.tipo==="Receita"?"contas_receber":"contas_pagar",tabBx=o=>o.tipo==="Receita"?"recebimentos":"pagamentos",fkBx=o=>o.tipo==="Receita"?"conta_receber_id":"conta_pagar_id";
+
+async function finLoad(){
+ const [cb,pc,fp,cr,cp]=await Promise.all([
+  q(sb.from("contas_bancarias").select("id,empresa_id,nome,tipo,agencia,conta,saldo_inicial,saldo_atual,ativo").is("deleted_at",null).order("id")),
+  q(sb.from("planos_contas").select("id,nome,natureza").is("deleted_at",null)),
+  q(sb.from("formas_pagamento").select("id,codigo").eq("codigo","PIX")),
+  q(sb.from("contas_receber").select("id,modulo,descricao,emissao,vencimento,valor_original,status,plano:planos_contas(nome)").is("deleted_at",null).neq("status","CANCELADO").order("vencimento",{ascending:false})),
+  q(sb.from("contas_pagar").select("id,modulo,descricao,emissao,vencimento,valor_original,status,plano:planos_contas(nome)").is("deleted_at",null).neq("status","CANCELADO").order("vencimento",{ascending:false}))]);
+ FINX={contas:cb,planos:pc,forma:fp[0]?fp[0].id:null};
+ D.financeiro.contas=cb.map(c=>({_id:c.id,nome:c.nome,tipo:TIPOCr[c.tipo]||"Corrente",agencia:c.agencia||"",conta:c.conta||"",inicial:+c.saldo_inicial,saldo:+c.saldo_atual}));
+ Object.values(MODID).forEach(id=>{if(D[id])D[id].fin=[]});D.financeiro.lanc=[];
+ const put=(r,tipo,kind)=>{const row={_id:r.id,_kind:kind,data:r.emissao,tipo,desc:r.descricao,cat:r.plano?r.plano.nome:"Outros",valor:+r.valor_original,venc:r.vencimento,status:r.status==="PAGO"?"Pago":"Pendente"};
+  const id=MODID[r.modulo];(id&&D[id]&&D[id].fin?D[id].fin:D.financeiro.lanc).push(row)};
+ cr.forEach(r=>put(r,"Receita","R"));cp.forEach(r=>put(r,"Despesa","P"));save()}
+
+async function planoDe(cat,tipo){const nat=tipo==="Receita"?"RECEITA":"DESPESA";let p=FINX.planos.find(x=>x.nome===cat&&x.natureza===nat);if(p)return p.id;
+ const cod=(nat==="RECEITA"?"3.":"4.")+AST(cat).replace(/[^A-Z0-9]+/g,"_").slice(0,40);
+ p=await q(sb.from("planos_contas").insert({nome:cat,natureza:nat,codigo:cod}).select("id,nome,natureza").single());FINX.planos.push(p);return p.id}
+
+async function baixar(o){const c=contaPadrao();if(!c)throw{message:"Cadastre uma conta bancária ou caixa em Financeiro › Contas bancárias antes de dar baixa."};
+ const t=await q(sb.from(tabTit(o)).select("valor_aberto").eq("id",o._id).single());if(+t.valor_aberto<=0)return;
+ await q(sb.from(tabBx(o)).insert({[fkBx(o)]:o._id,conta_bancaria_id:c.id,forma_pagamento_id:FINX.forma,valor:+t.valor_aberto}));await refreshContas()}
+async function refreshContas(){const cb=await q(sb.from("contas_bancarias").select("id,saldo_atual").is("deleted_at",null));cb.forEach(c=>{const r=D.financeiro.contas.find(x=>x._id===c.id);if(r)r.saldo=+c.saldo_atual})}
+
+const FINR={
+ ins:async(o,m)=>{const pl=await planoDe(o.cat||"Outros",o.tipo);
+  const r=await q(sb.from(tabTit(o)).insert({empresa_id:SBX.empresa_id,modulo:MODCODE[m.id]||"CORPORATIVO",descricao:String(o.desc).slice(0,255),plano_conta_id:pl,emissao:o.data||today(),vencimento:o.venc||o.data||today(),valor_original:+o.valor}).select("id").single());
+  o._id=r.id;o._kind=o.tipo==="Receita"?"R":"P";if(o.status==="Pago")await baixar(o)},
+ upd:async o=>{if(o.status==="Pago")return baixar(o);
+  const bx=await q(sb.from(tabBx(o)).select("id").eq(fkBx(o),o._id).is("estornado_em",null));
+  for(const b of bx)await q(sb.from(tabBx(o)).update({estornado_em:new Date().toISOString()}).eq("id",b.id));await refreshContas()},
+ del:async o=>{if(o.status==="Pago")throw{message:"Lançamento pago não pode ser excluído. Mude para Pendente (estorno) e depois exclua."};
+  await q(sb.from(tabTit(o)).update({deleted_at:new Date().toISOString()}).eq("id",o._id))}};
+
+REMOTE["financeiro.contas"]={
+ ins:async o=>{const r=await q(sb.from("contas_bancarias").insert({empresa_id:SBX.empresa_id,nome:o.nome,tipo:TIPOC[o.tipo]||"CORRENTE",agencia:o.agencia||null,conta:o.conta||null,saldo_inicial:+o.inicial||0}).select("id,empresa_id,nome,tipo,saldo_atual,ativo").single());
+  o._id=r.id;o.saldo=+r.saldo_atual;FINX.contas.push(r)},
+ del:async o=>{await q(sb.from("contas_bancarias").update({deleted_at:new Date().toISOString(),ativo:false}).eq("id",o._id));FINX.contas=FINX.contas.filter(c=>c.id!==o._id)}};
+
+// lançamentos automáticos criados pelas telas das unidades (venda, OS, compra...)
+function finAuto(d,o){if(!(sb&&SBX))return;const m=M.find(x=>D[x.id]===d);if(!m)return;const t=tabOf(m.id,"fin");if(!t)return;
+ remoteDo(m,t,"ins",o,()=>{const k=d.fin.indexOf(o);if(k>=0)d.fin.splice(k,1)})}
 
 navEvents();addEventListener("hashchange",route);initUsers().then(route);clock();setInterval(clock,30000);
 </script>
